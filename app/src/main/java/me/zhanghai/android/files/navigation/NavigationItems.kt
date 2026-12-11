@@ -70,6 +70,8 @@ private val storageItems: List<NavigationItem>
         }
 
 private abstract class PathItem(val path: Path) : NavigationItem() {
+    public abstract override val iconRes: Int
+
     override fun isChecked(listener: Listener): Boolean = listener.currentPath == path
 
     override fun onClick(listener: Listener) {
@@ -80,6 +82,46 @@ private abstract class PathItem(val path: Path) : NavigationItem() {
         }
         listener.closeNavigationDrawer()
     }
+}
+
+internal data class HomeNavigationDirectory(
+    val id: String,
+    val title: String,
+    val path: Path,
+    val iconRes: Int,
+    val isBookmark: Boolean
+)
+
+internal fun homeNavigationDirectories(context: Context): List<HomeNavigationDirectory> = buildList {
+    storageItems.mapNotNullTo(this) { it.homeDirectory(context) }
+    if (Environment::class.supportsExternalStorageManager()) {
+        storageVolumeItems.mapNotNullTo(this) { it.homeDirectory(context) }
+    }
+    bookmarkDirectoryItems.mapNotNullTo(this) { it.homeDirectory(context) }
+}
+
+internal fun homeStandardDirectories(context: Context): Sequence<HomeNavigationDirectory> = sequence {
+    for (directory in standardDirectories) {
+        if (!directory.isEnabled) continue
+        val item = StandardDirectoryItem(directory)
+        if (item.path.toFile().isDirectory) {
+            item.homeDirectory(context)?.let { yield(it) }
+        }
+    }
+}
+
+private fun NavigationItem.homeDirectory(context: Context): HomeNavigationDirectory? {
+    val prefix = when (this) {
+        is PathStorageItem -> "storage"
+        is StorageVolumeItem -> "volume"
+        is BookmarkDirectoryItem -> "bookmark"
+        is StandardDirectoryItem -> "standard"
+        else -> return null
+    }
+    val item = this as PathItem
+    return HomeNavigationDirectory(
+        "$prefix-$id", getTitle(context), item.path, item.iconRes, this is BookmarkDirectoryItem
+    )
 }
 
 private class PathStorageItem(

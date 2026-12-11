@@ -75,6 +75,7 @@ import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.fileproperties.FilePropertiesDialogFragment
+import me.zhanghai.android.files.homecontent.startRecentFileActivity
 import me.zhanghai.android.files.navigation.BookmarkDirectories
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.NavigationFragment
@@ -1261,7 +1262,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val path = file.path
         val mimeType = file.mimeType
         if (path.isArchivePath) {
-            FileJobService.open(path, mimeType, withChooser, requireContext())
+            FileJobService.open(path, mimeType, withChooser, requireContext(), recordRecent = true)
         } else {
             val intent = path.fileProviderUri.createViewIntent(mimeType)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -1281,7 +1282,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         it
                     }
                 }
-            startActivitySafe(intent)
+            requireContext().startRecentFileActivity(intent, path, mimeType)
         }
     }
 

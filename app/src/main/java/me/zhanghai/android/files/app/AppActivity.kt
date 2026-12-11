@@ -25,6 +25,7 @@ abstract class AppActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        initializeAppUi()
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)

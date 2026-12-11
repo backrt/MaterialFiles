@@ -14,7 +14,7 @@ import coil.decode.SvgDecoder
 import me.zhanghai.android.files.app.application
 
 fun initializeCoil() {
-    Coil.setImageLoader(
+    Coil.setImageLoader {
         ImageLoader.Builder(application)
             .components {
                 add(AppIconApplicationInfoKeyer())
@@ -33,5 +33,5 @@ fun initializeCoil() {
                 add(SvgDecoder.Factory(false))
             }
             .build()
-    )
+    }
 }

@@ -46,14 +46,24 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.UnknownHostException
 import java.util.Collections
+import java.util.Properties
 import java.util.WeakHashMap
 import java.util.concurrent.Future
+
+// jCIFS initializes network name lookup when the context is created.
+internal val smbContext by lazy {
+    SingletonContext.init(Properties().apply {
+        setProperty("jcifs.netbios.cachePolicy", "0")
+        setProperty("jcifs.smb.client.maxVersion", "SMB1")
+    })
+    SingletonContext.getInstance()
+}
 
 object Client {
     @Volatile
     lateinit var authenticator: Authenticator
 
-    private val client = SMBClient()
+    private val client by lazy { SMBClient() }
 
     private val sessions = mutableMapOf<Authority, Session>()
 
@@ -631,7 +641,7 @@ object Client {
 
     @Throws(ClientException::class)
     private fun resolveHostName(hostName: String): String {
-        val nameServiceClient = SingletonContext.getInstance().nameServiceClient
+        val nameServiceClient = smbContext.nameServiceClient
         val addresses = try {
             nameServiceClient.getAllByName(hostName, false).mapNotNull { it.toInetAddress() }
         } catch (e: UnknownHostException) {

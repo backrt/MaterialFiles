@@ -12,7 +12,6 @@ import java.net.UnknownHostException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
-import jcifs.context.SingletonContext
 import jcifs.smb.SmbException
 import jcifs.smb.SmbFile
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import me.zhanghai.android.files.provider.smb.client.smbContext
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
@@ -74,15 +74,14 @@ class LanSmbServerListLiveData : CloseableLiveData<Stateful<List<LanSmbServer>>>
     private fun getServersByComputerBrowserService(): Flow<LanSmbServer> =
         channelFlow {
             launch {
-                @Suppress("DEPRECATION")
-                val lan = SmbFile("smb://")
+                val lan = SmbFile("smb://", smbContext)
                 val domains = try {
                     lan.listFiles()
                 } catch (e: SmbException) {
                     e.printStackTrace()
                     return@launch
                 }
-                val nameServiceClient = SingletonContext.getInstance().nameServiceClient
+                val nameServiceClient = smbContext.nameServiceClient
                 for (domain in domains) {
                     launch {
                         val servers = try {
@@ -116,7 +115,7 @@ class LanSmbServerListLiveData : CloseableLiveData<Stateful<List<LanSmbServer>>>
                 if (localAddress !is Inet4Address || !localAddress.isSiteLocalAddress) {
                     return@launch
                 }
-                val nameServiceClient = SingletonContext.getInstance().nameServiceClient
+                val nameServiceClient = smbContext.nameServiceClient
                 for (address in localAddress.getSubnetAddresses()) {
                     launch {
                         val nbtAddresses = try {

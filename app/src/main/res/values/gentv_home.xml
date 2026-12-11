@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gentv_bookmarks">Bookmarks</string>
+    <string name="gentv_storage">Storage</string>
+    <string name="gentv_recent_files">Recently opened</string>
+    <string name="gentv_group_folders">Folders</string>
+    <string name="gentv_group_recent_and_folders">Recent &amp; folders</string>
+    <string name="gentv_group_quick_access">Quick access</string>
+</resources>

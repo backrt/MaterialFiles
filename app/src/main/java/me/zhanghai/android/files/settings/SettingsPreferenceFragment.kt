@@ -7,18 +7,29 @@ package me.zhanghai.android.files.settings
 
 import android.os.Build
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.Preference
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.homecontent.RecentFiles
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.night.NightMode
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
+import me.zhanghai.android.files.util.showToast
 
 class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     private lateinit var localePreference: LocalePreference
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.settings)
+        findPreference<Preference>(getString(R.string.pref_key_clear_recent_files))!!
+            .setOnPreferenceClickListener {
+                confirmClearRecentFiles()
+                true
+            }
 
         localePreference = preferenceScreen.findPreference(getString(R.string.pref_key_locale))!!
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -27,6 +38,24 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 activity.setApplicationLocalesPre33(locales)
             }
         }
+    }
+
+    private fun confirmClearRecentFiles() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.settings_clear_recent_files_title)
+            .setMessage(R.string.settings_clear_recent_files_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_clear_recent_files_button) { _, _ ->
+                RecentFiles.clear { cleared ->
+                    lifecycleScope.launch {
+                        requireContext().showToast(
+                            if (cleared) R.string.settings_recent_files_cleared
+                            else R.string.settings_recent_files_clear_failed
+                        )
+                    }
+                }
+            }
+            .show()
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {

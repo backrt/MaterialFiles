@@ -143,8 +143,11 @@ class FileJobService : Service() {
             startJob(InstallApkJob(file), context)
         }
 
-        fun open(file: Path, mimeType: MimeType, withChooser: Boolean, context: Context) {
-            startJob(OpenFileJob(file, mimeType, withChooser), context)
+        fun open(
+            file: Path, mimeType: MimeType, withChooser: Boolean, context: Context,
+            recordRecent: Boolean = false
+        ) {
+            startJob(OpenFileJob(file, mimeType, withChooser, recordRecent), context)
         }
 
         fun rename(path: Path, newName: String, context: Context) {

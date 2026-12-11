@@ -45,6 +45,7 @@ import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.filelist.OpenFileAsDialogActivity
 import me.zhanghai.android.files.filelist.OpenFileAsDialogFragment
+import me.zhanghai.android.files.homecontent.RecentFiles
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.archiver.ArchiveWriter
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
@@ -1473,10 +1474,11 @@ class InstallApkJob(private val file: Path) : FileJob() {
 class OpenFileJob(
     private val file: Path,
     private val mimeType: MimeType,
-    private val withChooser: Boolean
+    private val withChooser: Boolean,
+    private val recordRecent: Boolean
 ) : FileJob() {
     override fun run() {
-        open(
+        val opened = open(
             file, R.string.file_open_from_background_title_format,
             R.string.file_open_from_background_text
         ) { file ->
@@ -1494,6 +1496,7 @@ class OpenFileJob(
                     }
                 }
         }
+        if (opened && recordRecent) RecentFiles.record(file, mimeType)
     }
 }
 
@@ -1509,7 +1512,7 @@ private fun FileJob.open(
     @StringRes notificationTitleFormatRes: Int,
     @StringRes notificationTextRes: Int,
     intentCreator: (Path) -> Intent
-) {
+): Boolean {
     val isExtract = file.isArchivePath
     val scanInfo = scan(
         file, if (isExtract) {
@@ -1526,12 +1529,13 @@ private fun FileJob.open(
     val actionAllInfo = ActionAllInfo(replace = true)
     val copied = copy(file, targetFile, isExtract, transferInfo, actionAllInfo)
     if (!copied) {
-        return
+        return false
     }
     BackgroundActivityStarter.startActivity(
         intentCreator(targetFile), getString(notificationTitleFormatRes, targetFileName),
         getString(notificationTextRes), service
     )
+    return true
 }
 
 class RenameFileJob(private val path: Path, private val newName: String) : FileJob() {

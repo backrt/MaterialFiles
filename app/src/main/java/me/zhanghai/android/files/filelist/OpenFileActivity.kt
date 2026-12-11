@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import java8.nio.file.Path
@@ -14,6 +15,7 @@ import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.asMimeTypeOrNull
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.homecontent.startRecentFileActivity
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
@@ -27,29 +29,40 @@ class OpenFileActivity : AppActivity() {
         val path = intent.extraPath
         val mimeType = intent.type?.asMimeTypeOrNull()
         if (path != null && mimeType != null) {
-            openFile(path, mimeType)
+            openFile(path, mimeType, recordRecent = intent.component == recentFileComponent)
         }
         finish()
     }
 
-    private fun openFile(path: Path, mimeType: MimeType) {
+    private fun openFile(path: Path, mimeType: MimeType, recordRecent: Boolean) {
         if (path.isArchivePath) {
-            FileJobService.open(path, mimeType, false, this)
+            FileJobService.open(path, mimeType, false, this, recordRecent)
         } else {
             val intent = path.fileProviderUri.createViewIntent(mimeType)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 .apply { extraPath = path }
-            startActivitySafe(intent)
+            if (recordRecent) {
+                startRecentFileActivity(intent, path, mimeType)
+            } else {
+                startActivitySafe(intent)
+            }
         }
     }
 
     companion object {
         private const val ACTION_OPEN_FILE = "me.zhanghai.android.files.intent.action.OPEN_FILE"
+        private val recentFileComponent
+            get() = ComponentName(
+                application, "me.zhanghai.android.files.filelist.OpenRecentFileActivity"
+            )
 
         fun createIntent(path: Path, mimeType: MimeType): Intent =
             Intent(ACTION_OPEN_FILE)
                 .setPackage(application.packageName)
                 .setType(mimeType.value)
                 .apply { extraPath = path }
+
+        internal fun createRecentOpenIntent(path: Path, mimeType: MimeType): Intent =
+            createIntent(path, mimeType).setComponent(recentFileComponent)
     }
 }

@@ -1,0 +1,146 @@
+name: Release Material Files for GenTV
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (defaults to the selected tag or v<versionName>)'
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          submodules: true
+          persist-credentials: false
+
+      - name: Resolve release tag and commit
+        id: release
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag && -z "$REQUESTED_TAG" ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [[ -n "$REQUESTED_TAG" ]]; then
+            tag="$REQUESTED_TAG"
+          else
+            version=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle)
+            if [[ -z "$version" ]]; then
+              echo "Could not determine versionName from app/build.gradle." >&2
+              exit 1
+            fi
+            tag="v$version"
+          fi
+          git check-ref-format "refs/tags/$tag"
+
+          commit=$(git rev-parse HEAD)
+          existing_tag=false
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            existing_tag=true
+            tagged_commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "$REQUESTED_TAG" ]]; then
+              if [[ "$tagged_commit" != "$commit" ]]; then
+                git checkout --detach "$tagged_commit"
+                git submodule update --init --recursive
+                commit="$tagged_commit"
+              fi
+            elif [[ "$tagged_commit" != "$commit" ]]; then
+              echo "The release tag already points to a different commit." >&2
+              exit 1
+            fi
+          fi
+          {
+            printf 'tag=%s\n' "$tag"
+            printf 'commit=%s\n' "$commit"
+            printf 'existing_tag=%s\n' "$existing_tag"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Android build requirements
+        run: |
+          sdkmanager --licenses < <(yes) >/dev/null
+          sdkmanager --install --channel=3 \
+            "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
+
+      - name: Test and build signed release APK
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          : "${RELEASE_KEYSTORE_BASE64:?Set RELEASE_KEYSTORE_BASE64}"
+          : "${RELEASE_KEYSTORE_PASSWORD:?Set RELEASE_KEYSTORE_PASSWORD}"
+          : "${RELEASE_KEY_ALIAS:?Set RELEASE_KEY_ALIAS}"
+          : "${RELEASE_KEY_PASSWORD:?Set RELEASE_KEY_PASSWORD}"
+          umask 077
+          signing_dir=$(mktemp -d "$RUNNER_TEMP/materialfiles-signing.XXXXXX")
+          trap 'rm -f signing.properties "$signing_dir/release.jks"; rmdir "$signing_dir"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/release.jks"
+          python3 - "$signing_dir/release.jks" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          properties = {
+              "storeFile": sys.argv[1],
+              "storePassword": os.environ["RELEASE_KEYSTORE_PASSWORD"],
+              "keyAlias": os.environ["RELEASE_KEY_ALIAS"],
+              "keyPassword": os.environ["RELEASE_KEY_PASSWORD"],
+          }
+          with Path("signing.properties").open("w", encoding="ascii") as file:
+              for key, value in properties.items():
+                  escaped = json.dumps(value, ensure_ascii=True)[1:-1].replace(" ", "\\ ")
+                  file.write(f"{key}={escaped}\n")
+          PY
+
+          unset RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -x lintVitalAnalyzeRelease -x uploadCrashlyticsMappingFileRelease
+
+      - name: Verify the universal APK
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          shopt -s globstar nullglob
+          apks=(app/build/outputs/apk/release/**/*.apk)
+          if [[ ${#apks[@]} -ne 1 || "${apks[0]:-}" != "$apk" ]]; then
+            echo "Expected exactly one release APK at $apk." >&2
+            exit 1
+          fi
+          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/MaterialFiles-gentv-universal.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          EXISTING_TAG: ${{ steps.release.outputs.existing_tag }}
+        run: |
+          if [[ "$EXISTING_TAG" == false ]]; then
+            gh api --silent --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$RELEASE_COMMIT"
+          fi
+          gh release create --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --draft=false --prerelease=false -- \
+            "$RELEASE_TAG" "$RUNNER_TEMP/MaterialFiles-gentv-universal.apk"

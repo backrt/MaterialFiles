@@ -84,6 +84,11 @@ android {
 //#endif
         }
     }
+    splits {
+        abi {
+            enable = false
+        }
+    }
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
@@ -122,6 +127,9 @@ dependencies {
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20251224'
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

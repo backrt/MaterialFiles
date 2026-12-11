@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gentv_bookmarks">书签</string>
+    <string name="gentv_storage">存储</string>
+    <string name="gentv_recent_files">最近打开</string>
+    <string name="gentv_group_folders">存储与目录</string>
+    <string name="gentv_group_recent_and_folders">最近打开与目录</string>
+    <string name="gentv_group_quick_access">快捷入口</string>
+</resources>

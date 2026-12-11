@@ -139,7 +139,19 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+            <meta-data
+                android:name="com.gentv.tv.home.PROTOCOL_MAJOR"
+                android:value="1" />
+            <meta-data
+                android:name="com.gentv.tv.home.CONTENT_SERVICE"
+                android:value="me.zhanghai.android.files.homecontent.HomeContentService" />
         </activity>
+
+        <activity
+            android:name="me.zhanghai.android.files.homecontent.HomeContentActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.MaterialFiles.Translucent" />
 
         <!--
           ~ Using android:documentLaunchMode="always" gives a better result than
@@ -157,6 +169,11 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <activity-alias
+            android:name="me.zhanghai.android.files.filelist.OpenRecentFileActivity"
+            android:exported="false"
+            android:targetActivity="me.zhanghai.android.files.filelist.OpenFileActivity" />
 
         <activity
             android:name="me.zhanghai.android.files.filelist.EditFileActivity"
@@ -352,6 +369,14 @@
         </activity>
 
         <service
+            android:name="me.zhanghai.android.files.homecontent.HomeContentService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.gentv.tv.home.BIND_CONTENT" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name="me.zhanghai.android.files.filejob.FileJobService"
             android:foregroundServiceType="specialUse">
             <property
@@ -395,6 +420,11 @@
             android:name="me.zhanghai.android.files.app.AppProvider"
             android:authorities="@string/app_provider_authority"
             android:exported="false" />
+
+        <provider
+            android:name="me.zhanghai.android.files.homecontent.HomeContentCoverProvider"
+            android:authorities="${applicationId}.gentv_covers"
+            android:exported="true" />
 
         <provider
             android:name="me.zhanghai.android.files.file.FileProvider"
