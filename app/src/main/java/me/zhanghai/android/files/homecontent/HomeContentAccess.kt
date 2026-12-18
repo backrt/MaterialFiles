@@ -1,5 +1,6 @@
 package me.zhanghai.android.files.homecontent
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.lifecycle.MutableLiveData
@@ -10,20 +11,37 @@ internal object HomeContentAccess {
     val grants = HomeContentGrants<HomeContentEntry>(SystemClock::elapsedRealtime)
 
     @Suppress("DEPRECATION")
-    @Synchronized
-    fun <T> withHost(callerUid: Int?, operation: (Int) -> T): T? {
+    fun resolveTrustedHostPackage(sendingUid: Int): String? {
         val packageManager = application.packageManager
-        val host = try {
-            packageManager.getApplicationInfo(HOST_PACKAGE, 0)
-        } catch (_: PackageManager.NameNotFoundException) {
-            return null
-        }
-        val uid = callerUid ?: host.uid
-        if (!host.enabled || !isHostUid(uid, host.uid, packageManager.getPackagesForUid(uid))) {
-            return null
-        }
-        return operation(uid)
+        return resolveTrustedHostPackage(
+            sendingUid,
+            packageManager::getPackagesForUid,
+            { packageName ->
+                try {
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    HomeHostPackage(info.sharedUserId, info.applicationInfo?.enabled == true)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
+            },
+            {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                packageManager.queryIntentActivities(intent, 0).asSequence()
+                    .mapNotNull { it.activityInfo }
+                    .map { HomeHostActivity(it.packageName, it.enabled, it.exported) }
+            }
+        )
     }
+
+    @Synchronized
+    fun <T> withHost(callerUid: Int, operation: () -> T): T? {
+        if (resolveTrustedHostPackage(callerUid) == null) return null
+        return operation()
+    }
+
+    @Synchronized
+    fun takeAction(id: String?, callerUid: Int?): HomeContentEntry? =
+        grants.takeAction(id, callerUid) { resolveTrustedHostPackage(it) != null }
 
     @Synchronized
     fun invalidate() {

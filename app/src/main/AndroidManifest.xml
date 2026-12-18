@@ -39,6 +39,13 @@
     <!-- Shizuku requires API 24. -->
     <uses-sdk tools:overrideLibrary="rikka.shizuku.aidl,rikka.shizuku.api,rikka.shizuku.shared" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <!--
       ~ Samsung DeX requires explicitly setting android:resizeableActivity="true" for the app to be
       ~ resizable.

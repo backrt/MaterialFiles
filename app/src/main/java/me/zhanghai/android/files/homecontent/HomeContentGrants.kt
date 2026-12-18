@@ -2,9 +2,6 @@ package me.zhanghai.android.files.homecontent
 
 import java.util.UUID
 
-internal fun isHostUid(callerUid: Int, hostUid: Int, packagesForCaller: Array<String>?): Boolean =
-    callerUid >= 0 && callerUid == hostUid && packagesForCaller?.singleOrNull() == HOST_PACKAGE
-
 internal sealed interface HomeTarget<out P, out M> {
     data class Directory<P, M>(val path: P) : HomeTarget<P, M>
     data class File<P, M>(val path: P, val mimeType: M) : HomeTarget<P, M>
@@ -35,14 +32,17 @@ internal class HomeContentGrants<T>(private val now: () -> Long) {
     }
 
     @Synchronized
-    fun takeAction(id: String?, hostUid: Int, callerUid: Int?): T? {
-        if (!isOpaqueId(id) || (callerUid != null && callerUid != hostUid)) return null
+    fun takeAction(id: String?, callerUid: Int?, isTrustedHost: (Int) -> Boolean): T? {
+        if (!isOpaqueId(id)) return null
         prune()
-        val entry = batches.asSequence().filter { it.uid == hostUid }
-            .flatMap { it.entries.asSequence() }
-            .firstOrNull { it.actionId == id && !it.actionUsed } ?: return null
-        entry.actionUsed = true
-        return entry.target
+        for (batch in batches) {
+            if (callerUid != null && callerUid != batch.uid) continue
+            val entry = batch.entries.firstOrNull { it.actionId == id && !it.actionUsed } ?: continue
+            if (!isTrustedHost(batch.uid)) return null
+            entry.actionUsed = true
+            return entry.target
+        }
+        return null
     }
 
     @Synchronized

@@ -116,7 +116,7 @@ jobs:
           PY
 
           unset RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -x lintVitalAnalyzeRelease -x uploadCrashlyticsMappingFileRelease
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -x lintVitalAnalyzeRelease
 
       - name: Verify the universal APK
         run: |

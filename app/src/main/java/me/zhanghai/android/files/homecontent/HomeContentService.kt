@@ -120,7 +120,7 @@ class HomeContentService : Service() {
         if (message.what != REQUEST || !bound) return true
         val bindingAtRequest = binding
         val uid = message.sendingUid
-        if (HomeContentAccess.withHost(uid) { true } != true) return true
+        if (HomeContentAccess.resolveTrustedHostPackage(uid) == null) return true
         runCatching {
             val data = message.data
             if (data.getInt("protocolMajor") != PROTOCOL_MAJOR ||

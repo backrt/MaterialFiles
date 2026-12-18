@@ -5,7 +5,6 @@ import org.json.JSONObject
 import java.net.URI
 import java.util.UUID
 
-internal const val HOST_PACKAGE = "com.gentv.tv"
 internal const val PROTOCOL_MAJOR = 1
 internal const val REQUEST = 1
 internal const val SNAPSHOT = 2
