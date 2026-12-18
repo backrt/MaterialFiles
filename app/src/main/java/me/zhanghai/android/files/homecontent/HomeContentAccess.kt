@@ -1,5 +1,6 @@
 package me.zhanghai.android.files.homecontent
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
@@ -13,24 +14,31 @@ internal object HomeContentAccess {
     @Suppress("DEPRECATION")
     fun resolveTrustedHostPackage(sendingUid: Int): String? {
         val packageManager = application.packageManager
-        return resolveTrustedHostPackage(
-            sendingUid,
-            packageManager::getPackagesForUid,
-            { packageName ->
-                try {
+        return try {
+            resolveTrustedHostPackage(
+                sendingUid,
+                packageManager::getPackagesForUid,
+                { packageName ->
                     val info = packageManager.getPackageInfo(packageName, 0)
                     HomeHostPackage(info.sharedUserId, info.applicationInfo?.enabled == true)
-                } catch (_: PackageManager.NameNotFoundException) {
-                    null
+                },
+                { category ->
+                    val intent = Intent(Intent.ACTION_MAIN).addCategory(category)
+                    packageManager.queryIntentActivities(intent, 0).asSequence()
+                        .mapNotNull { it.activityInfo }
+                        .map { HomeHostActivity(it.packageName, it.name, it.enabled, it.exported) }
+                },
+                { packageName, className ->
+                    packageManager.getComponentEnabledSetting(ComponentName(packageName, className))
                 }
-            },
-            {
-                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                packageManager.queryIntentActivities(intent, 0).asSequence()
-                    .mapNotNull { it.activityInfo }
-                    .map { HomeHostActivity(it.packageName, it.enabled, it.exported) }
-            }
-        )
+            )
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
     }
 
     @Synchronized
